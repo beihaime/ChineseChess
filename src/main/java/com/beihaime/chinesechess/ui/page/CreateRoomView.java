@@ -95,6 +95,10 @@ public class CreateRoomView {
             return false;
         }
 
+        if (Integer.parseInt(maxPlayersText) == 1) {
+            return false;
+        }
+
         try {
             int port = Integer.parseInt(portText);
             return port >= 1 && port <= 65535;
