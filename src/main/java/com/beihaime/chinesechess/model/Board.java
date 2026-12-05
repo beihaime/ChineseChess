@@ -45,6 +45,22 @@ public class Board {
         }
     }
 
+    public String getBoardString() {
+        String boardString = "";
+        for (int y=0; y<10; y++){
+            for (int x=0; x<9; x++){
+                if(pieces[x][y] == null){
+                    boardString += "＋ ";
+                }
+                else{
+                    boardString += pieces[x][y] + " ";
+                }
+            }
+            boardString += "\n";
+        }
+        return boardString;
+    }
+
     public void setupInitialPosition() {
         Side topSide = (bottomSide == Side.BLACK) ? Side.RED : Side.BLACK;
         //RED
