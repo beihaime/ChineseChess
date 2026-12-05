@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 public class ClientHandler implements Runnable {
     private final Socket socket;
     private final ObjectMapper mapper = MessageCodec.getMapper();
+    private String playerName;
     private BufferedWriter output;
     private BufferedReader input;
     private final Room serverRoom;
@@ -70,8 +71,9 @@ public class ClientHandler implements Runnable {
                     serverRoom.changeRoomStatus(RoomStatus.READY);
                 }
                 ChessApplication.getRoomManager().notifyOnRoomChanged();
-                String player = message.data().get("playerName").asText();
-                System.out.println( "received "+ player);
+                playerName = message.data().get("playerName").asText();
+
+                System.out.println(playerName+ " joined the room");
                 ObjectNode data = mapper.createObjectNode();
                 data.put("roomId", serverRoom.getRoomId());
                 data.put("roomName", serverRoom.getRoomName());
@@ -102,7 +104,9 @@ public class ClientHandler implements Runnable {
                     serverRoom.tryRemovePlayer();
                     ChessApplication.getRoomManager().notifyOnRoomChanged();
                     joinedRoom = false;
-                    System.out.println("Client disconnected");
+
+                    System.out.println(playerName + " left the room");
+                    playerName = null;
                 }
             } catch (IOException e) {
                 throw new RuntimeException(e);

@@ -1,5 +1,6 @@
 package com.beihaime.chinesechess.ui.page;
 
+import com.beihaime.chinesechess.game.Player;
 import com.beihaime.chinesechess.ui.ChessApplication;
 import com.beihaime.chinesechess.ui.component.ChessButton;
 import javafx.geometry.Pos;
@@ -16,6 +17,7 @@ public class JoinRoomView {
     private static final String CSS_PATH = "/css/chess.css";
     private final TextField ipField = new TextField();
     private final TextField portField = new TextField();
+    private final TextField nameField = new TextField();
 
     public JoinRoomView(Stage stage) {
         URL css = getClass().getResource(CSS_PATH);
@@ -36,11 +38,13 @@ public class JoinRoomView {
         join.setOnAction(event -> {
             String ip = ipField.getText();
             int port = Integer.parseInt(portField.getText());
-            if (ip.isEmpty() || port < 1 || port > 65535) {
+            String name = nameField.getText();
+            if (ip.isEmpty() || port < 1 || port > 65535 || name == null || name.isEmpty()) {
                 return;
             }
+            Player player = new Player(ip,port,name);
             try {
-                ChessApplication.getRoomManager().joinRoom(ip,port,stage);
+                ChessApplication.getRoomManager().joinRoom(player,stage);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
@@ -51,7 +55,7 @@ public class JoinRoomView {
 
         root.setAlignment(Pos.CENTER);
 
-        root.getChildren().addAll(ipField, portField,join , cancel);
+        root.getChildren().addAll(ipField, portField,nameField, join , cancel);
 
         Scene scene = new Scene(root);
         scene.getStylesheets().add(css.toExternalForm());
@@ -66,6 +70,8 @@ public class JoinRoomView {
         ipField.setPromptText("Enter IP Address");
         portField.getStyleClass().add("room-input");
         portField.setPromptText("Enter Port");
+        nameField.getStyleClass().add("room-input");
+        nameField.setPromptText("Enter name");
 
     }
 }
