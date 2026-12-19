@@ -8,6 +8,8 @@ public enum MessageType {
     PLAYER_JOINED,
     GAME_START,
     MOVE,
+    MOVE_SUCCESS,
+    MOVE_FAILED,
     MOVE_UPDATE,
     GAME_OVER
 }

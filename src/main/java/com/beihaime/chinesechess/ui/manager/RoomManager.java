@@ -1,11 +1,13 @@
 package com.beihaime.chinesechess.ui.manager;
 
+import com.beihaime.chinesechess.game.Player;
 import com.beihaime.chinesechess.model.Room;
 import com.beihaime.chinesechess.model.RoomStatus;
 import com.beihaime.chinesechess.network.client.GameClient;
 import com.beihaime.chinesechess.network.protocol.Message;
 import com.beihaime.chinesechess.network.protocol.MessageCodec;
 import com.beihaime.chinesechess.network.protocol.MessageType;
+import com.beihaime.chinesechess.network.server.GameRoom;
 import com.beihaime.chinesechess.network.server.GameServer;
 import com.beihaime.chinesechess.ui.ChessApplication;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,10 +24,11 @@ public class RoomManager {
     private final ObjectMapper mapper = MessageCodec.getMapper();
     private GameServer currentServer;
     private Runnable onRoomChanged;
+    private GameRoom gameRoom;
 
     public Room createRoom(String roomName, int port,int maxPlayers) throws IOException {
-
-        currentServer = new GameServer(port);
+        gameRoom = new GameRoom(currentRoom);
+        currentServer = new GameServer(port, gameRoom);
         currentServer.bind();
 
         currentRoom = new Room(String.valueOf(UUID.randomUUID()),
@@ -37,19 +40,23 @@ public class RoomManager {
                 RoomStatus.WAITING);
 
         Thread serverThread = new Thread(() -> {
-            currentServer.start(currentRoom);
+            currentServer.start();
         });
         serverThread.start();
 
         return currentRoom;
     }
 
-    public void joinRoom(String ip, int port, Stage stage) throws IOException {
+    public void joinRoom(Player player, Stage stage) throws IOException {
+        String ip = player.ip();
+        int port = player.port();
+        String playerName = player.name();
+
         Thread joinThread = new Thread(() -> {
             try {
                 currentClient = new GameClient(ip, port);
                 ObjectNode data = mapper.createObjectNode();
-                data.put("playerName", "player1");
+                data.put("playerName", playerName);
                 currentClient.send(new Message(MessageType.JOIN_ROOM.name(), data));
 
                 Message response = currentClient.receive();
@@ -94,6 +101,14 @@ public class RoomManager {
             return null;
         }
         return currentRoom;
+    }
+
+
+    public final GameServer getCurrentServer() {
+        if (currentServer == null) {
+            return null;
+        }
+        return currentServer;
     }
 
     public final Room closeCurrentRoom() throws IOException {

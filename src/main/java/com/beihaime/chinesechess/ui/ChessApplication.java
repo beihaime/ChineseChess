@@ -6,8 +6,10 @@ import javafx.stage.Stage;
 import org.apache.batik.transcoder.TranscoderException;
 
 import java.io.IOException;
+import java.util.logging.Logger;
 
 public class ChessApplication extends Application {
+    private static final Logger logger = Logger.getLogger(ChessApplication.class.getName());
     private static final double WINDOW_WIDTH = 1000;
     private static final double WINDOW_HEIGHT = 700;
     private static RoomManager roomManager;
@@ -52,6 +54,10 @@ public class ChessApplication extends Application {
 
     public static RoomManager getRoomManager() {
         return roomManager;
+    }
+
+    public static Logger getLogger() {
+        return logger;
     }
 
 }
