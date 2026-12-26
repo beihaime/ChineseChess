@@ -1,11 +1,13 @@
 package com.beihaime.chinesechess.network.server;
 
-import com.beihaime.chinesechess.model.Room;
+import com.beihaime.chinesechess.game.MoveResult;
+import com.beihaime.chinesechess.model.Position;
 import com.beihaime.chinesechess.model.RoomStatus;
 import com.beihaime.chinesechess.network.protocol.Message;
 import com.beihaime.chinesechess.network.protocol.MessageCodec;
 import com.beihaime.chinesechess.network.protocol.MessageType;
 import com.beihaime.chinesechess.ui.ChessApplication;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -19,12 +21,13 @@ public class ClientHandler implements Runnable {
     private String playerName;
     private BufferedWriter output;
     private BufferedReader input;
-    private final Room serverRoom;
     private boolean joinedRoom = false;
+    private final GameRoom gameRoom;
 
-    public ClientHandler(Socket socket,Room serverRoom) {
+    public ClientHandler(Socket socket,GameRoom gameRoom) {
         this.socket = socket;
-        this.serverRoom = serverRoom;
+        this.gameRoom = gameRoom;
+
     }
 
     public void handleClient() throws IOException {
@@ -62,26 +65,51 @@ public class ClientHandler implements Runnable {
     private Message handleMessage(Message message) {
         switch (message.type()) {
             case "JOIN_ROOM" -> {
-                if (!serverRoom.tryAddPlayer()) {
+                if (!gameRoom.getRoom().tryAddPlayer()) {
                     ObjectNode data = mapper.createObjectNode();
                     data.put("reason","Room is fulled");
                     return new Message(MessageType.JOIN_FAILED.name(), data );
                 }
-                if (serverRoom.getPlayerCount() == 2) {
-                    serverRoom.changeRoomStatus(RoomStatus.READY);
+                if (gameRoom.getRoom().getPlayerCount() == 2) {
+                    gameRoom.getRoom().changeRoomStatus(RoomStatus.READY);
                 }
                 ChessApplication.getRoomManager().notifyOnRoomChanged();
                 playerName = message.data().get("playerName").asText();
 
-                System.out.println(playerName+ " joined the room");
+                gameRoom.addClientHandler(this);
+
                 ObjectNode data = mapper.createObjectNode();
-                data.put("roomId", serverRoom.getRoomId());
-                data.put("roomName", serverRoom.getRoomName());
-                data.put("playerCount", serverRoom.getPlayerCount());
-                data.put("maxPlayers", serverRoom.getMaxPlayers());
-                data.put("status",String.valueOf(serverRoom.getStatus()));
+                data.put("roomId", gameRoom.getRoom().getRoomId());
+                data.put("roomName", gameRoom.getRoom().getRoomName());
+                data.put("playerCount", gameRoom.getRoom().getPlayerCount());
+                data.put("maxPlayers", gameRoom.getRoom().getMaxPlayers());
+                data.put("status",String.valueOf(gameRoom.getRoom().getStatus()));
                 return new Message(MessageType.JOIN_SUCCESS.name(), data);
             }
+
+            case "MOVE" -> {
+                JsonNode fromNode = message.data().get("from");
+                JsonNode toNode = message.data().get("to");
+
+                Position from = new Position(fromNode.get("x").asInt(),
+                        fromNode.get("y").asInt());
+                Position to = new Position(toNode.get("x").asInt(),
+                        toNode.get("y").asInt());
+
+                MoveResult result = gameRoom.getGame().move(from,to);
+                if (result == MoveResult.SUCCESS) {
+                    return new Message(MessageType.MOVE_SUCCESS.name(), message.data());
+                }
+                return new Message(MessageType.MOVE_FAILED.name(),
+                        mapper.createObjectNode().
+                                put("reason",
+                                        result.toString())
+                );
+
+
+            }
+
+
         }
         return null;
 
@@ -89,29 +117,50 @@ public class ClientHandler implements Runnable {
 
     @Override
     public void run() {
-        while (true) {
-            try {
-                handleClient();
-                Message message = receive();
-                if (message != null) {
-                    Message response = handleMessage(message);
-                    joinedRoom = true;
-                    send(response);
-                }
-                if (message == null && joinedRoom ) {
-                    socket.close();
-                    serverRoom.changeRoomStatus(RoomStatus.WAITING);
-                    serverRoom.tryRemovePlayer();
-                    ChessApplication.getRoomManager().notifyOnRoomChanged();
-                    joinedRoom = false;
+        try {
+            handleClient();
 
-                    System.out.println(playerName + " left the room");
-                    playerName = null;
+            Message message;
+            while ((message = receive()) != null) {
+                Message response = handleMessage(message);
+
+                if (response == null) {
+                    continue;
                 }
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+
+                if (response.type().equals(MessageType.JOIN_SUCCESS.name())) {
+                    joinedRoom = true;
+                }
+
+                send(response);
             }
 
+        } catch (IOException e) {
+            e.printStackTrace();
+
+        } finally {
+            try {
+                socket.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+
+            if (joinedRoom) {
+                gameRoom.getRoom().tryRemovePlayer();
+
+                switch (gameRoom.getRoom().getPlayerCount()) {
+                    case 1 -> gameRoom.getRoom().changeRoomStatus(RoomStatus.WAITING);
+                    case 2 -> gameRoom.getRoom().changeRoomStatus(RoomStatus.READY);
+                }
+
+                gameRoom.removeClientHandler(this);
+                ChessApplication.getRoomManager().notifyOnRoomChanged();
+
+                System.out.println(playerName + " left the room");
+
+                joinedRoom = false;
+                playerName = null;
+            }
         }
     }
 }
